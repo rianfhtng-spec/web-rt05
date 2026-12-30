@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Warga RT 05</title>
+  <!-- Ambil library Supabase resmi dari CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 16px;
+      color: #1f2937;
+    }
+    .card {
+      max-width: 420px;
+      margin: 40px auto;
+      background: #fff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 20px; margin-top: 0; text-align: center; }
+    input, button {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 10px;
+      border-radius: 8px;
+      border: 1px solid #d1d5db;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+    button {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.logout { background: #ef4444; margin-top: 20px; }
+    .msg { font-size: 13px; margin-top: 10px; color: #dc2626; text-align: center; }
+    .item {
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px 0;
+    }
+    .item:last-child { border-bottom: none; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- Halaman Login -->
+  <div class="card" id="loginCard">
+    <h1>Login Warga RT 05</h1>
+    <input type="email" id="email" placeholder="Email" />
+    <input type="password" id="password" placeholder="Password" />
+    <button onclick="login()">Masuk</button>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <!-- Halaman Utama (Pengumuman) -->
+  <div class="card hidden" id="appCard">
+    <h1>Pengumuman RT 05</h1>
+    <div id="pengumumanList">Memuat data...</div>
+    <button class="logout" onclick="logout()">Keluar</button>
+  </div>
+
+  <script>
+    // Ganti KEY di bawah dengan anon/publishable key Supabase kamu
+    const SUPABASE_URL = 'https://dlksocqctalofioadwxm.supabase.co';
+    const SUPABASE_KEY = 'GANTI_DENGAN_ANON_KEY_KAMU';
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function cekSesi() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) {
+        tampilkanApp();
+      } else {
+        document.getElementById('loginCard').classList.remove('hidden');
+        document.getElementById('appCard').classList.add('hidden');
+      }
+    }
+
+    async function login() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const msg = document.getElementById('loginMsg');
+      msg.textContent = 'Memproses...';
+
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) {
+        msg.textContent = 'Gagal: ' + error.message;
+      } else {
+        msg.textContent = '';
+        tampilkanApp();
+      }
+    }
+
+    async function logout() {
+      await db.auth.signOut();
+      cekSesi();
+    }
+
+    async function tampilkanApp() {
+      document.getElementById('loginCard').classList.add('hidden');
+      document.getElementById('appCard').classList.remove('hidden');
+      muatPengumuman();
+    }
+
+    async function muatPengumuman() {
+      const container = document.getElementById('pengumumanList');
+      const { data, error } = await db
+        .from('pengumuman')
+        .select('*')
+        .order('id', { ascending: false });
+
+      if (error) {
+        container.textContent = 'Error memuat pengumuman: ' + error.message;
+        return;
+      }
+      if (!data || data.length === 0) {
+        container.textContent = 'Belum ada pengumuman.';
+        return;
+      }
+
+      container.innerHTML = data.map(p => `
+        <div class="item">
+          <strong>${p.judul ?? 'Pengumuman'}</strong><br/>
+          <span>${p.isi ?? ''}</span>
+        </div>
+      `).join('');
+    }
+
+    cekSesi();
+  </script>
+</body>
+</html>
